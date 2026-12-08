@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 function renderInlineMarkdown(text) {
@@ -81,9 +82,11 @@ function extractAggregatedSections(content) {
   }
 
   const evaluationMatch = normalized.match(
-    /##\s*Evaluation\s*([\s\S]*?)(?=##\s*Combined(?:\s+Answer)?\s*|$)/i,
+    /##\s*Evaluation\s*([\s\S]*?)(?=##\s*(?:Final\s+Response|Combined(?:\s+Answer)?)\s*|$)/i,
   );
-  const combinedMatch = normalized.match(/##\s*Combined(?:\s+Answer)?\s*([\s\S]*)$/i);
+  const combinedMatch = normalized.match(
+    /##\s*(?:Final\s+Response|Combined(?:\s+Answer)?)\s*([\s\S]*)$/i,
+  );
 
   return {
     evaluation: evaluationMatch?.[1]?.trim() || normalized,
@@ -160,70 +163,124 @@ export default function Home() {
 
   return (
     <main className="shell">
-      <section className="hero-card">
-        <div className="hero-text">
-          <p className="eyebrow">Multi-model answer studio</p>
-          <h1>Ask once. Compare three perspectives instantly.</h1>
-          <p>
-            Enter a prompt to see the responses from three different models, then
-            view the combined answer after a short delay.
-          </p>
-        </div>
+      <div className="page-frame">
+        <header className="topbar">
+          <Link className="brand" href="/" aria-label="Mosaic home">
+            <span className="brand-mark" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+              <span />
+            </span>
+            <span className="brand-name">
+              mosaic<span>.</span>
+            </span>
+          </Link>
+          <p className="topbar-note">THREE PERSPECTIVES, ONE CLEARER ANSWER</p>
+        </header>
 
-        <form onSubmit={handleSubmit} className="input-group">
-          <label htmlFor="question" className="sr-only">
-            Your question
-          </label>
-          <textarea
-            id="question"
-            value={question}
-            onChange={(event) => setQuestion(event.target.value)}
-            placeholder="Ask anything you want to compare..."
-            rows={4}
-          />
-          <button type="submit" disabled={isLoading}>
-            {isLoading ? 'Generating…' : 'Generate Responses'}
-          </button>
-        </form>
+        <section className="hero-card">
+          <div className="hero-text">
+            <p className="eyebrow">
+              <span className="eyebrow-dot" />
+              A little more perspective
+            </p>
+            <h1>
+              Big questions,
+              <br />
+              <span className="headline-accent">better perspectives.</span>
+            </h1>
+            <p className="hero-description">
+              One thoughtful question. Three independent points of view. A
+              clearer answer to take with you.
+            </p>
+          </div>
 
-        {error ? <p className="error-message">{error}</p> : null}
-
-        <div className="results-grid">
-          {isLoading ? (
-            <div className="result-card loading-card">
-              <span className="model-chip">Working</span>
-              <p>Gathering responses from the selected models…</p>
+          <form onSubmit={handleSubmit} className="input-group">
+            <label htmlFor="question" className="prompt-label">
+              What would you like to explore?
+            </label>
+            <textarea
+              id="question"
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
+              placeholder="Ask anything you're curious about..."
+              rows={3}
+            />
+            <div className="form-footer">
+              <p className="prompt-hint">
+                Good questions can start anywhere.
+              </p>
+              <button type="submit" disabled={isLoading}>
+                {isLoading ? 'Gathering thoughts' : 'Compare perspectives'}
+                <span className="button-arrow" aria-hidden="true">
+                  →
+                </span>
+              </button>
             </div>
+          </form>
+
+          {error ? <p className="error-message">{error}</p> : null}
+
+          {isLoading || responses.length > 0 ? (
+            <>
+              <div className="results-heading">
+                <h2>The perspectives</h2>
+                <p>Independent answers, side by side</p>
+              </div>
+              <div className="results-grid">
+                {isLoading ? (
+                  <div className="result-card loading-card">
+                    <span className="model-chip">On it</span>
+                    <p>Gathering a few thoughtful perspectives...</p>
+                  </div>
+                ) : null}
+
+                {responses.map((item) => (
+                  <article key={item.name} className="result-card">
+                    <div className="model-chip">{item.name}</div>
+                    {renderMarkdownContent(item.output)}
+                  </article>
+                ))}
+              </div>
+            </>
           ) : null}
 
-          {responses.map((item) => (
-            <article key={item.name} className="result-card">
-              <div className="model-chip">{item.name}</div>
-              {renderMarkdownContent(item.output)}
-            </article>
-          ))}
-        </div>
-
-        {isAggregating || showAggregator ? (
-          <div className="aggregator-card">
-            <div className="section-title">Aggregated Answer</div>
-            {isAggregating ? (
-              <p>Preparing the combined response…</p>
-            ) : (
-              <div className="aggregator-grid">
-                <div className="aggregator-box">
-                  <div className="subsection-title">Evaluation</div>
-                  {renderMarkdownContent(aggregatedSections.evaluation || finalAnswer)}
+          {isAggregating || showAggregator ? (
+            <section className="aggregator-card" aria-live="polite">
+              <div className="aggregator-header">
+                <div>
+                  <h2 className="section-title">A clearer answer</h2>
+                  <p className="aggregator-description">
+                    The useful bits, thoughtfully brought together.
+                  </p>
                 </div>
-                <div className="aggregator-box">
-                  <div className="subsection-title">Combined</div>
-                  {renderMarkdownContent(aggregatedSections.combined || finalAnswer)}
-                </div>
+                <span className="answer-badge">
+                  {isAggregating ? 'Thinking it through' : 'Made for you'}
+                </span>
               </div>
-            )}
-          </div>
-        ) : null}
-      </section>
+              {isAggregating ? (
+                <p>Bringing the perspectives together...</p>
+              ) : (
+                <div className="aggregator-grid">
+                  <div className="aggregator-box">
+                    <h3 className="subsection-title">Evaluation</h3>
+                    {renderMarkdownContent(
+                      aggregatedSections.evaluation || finalAnswer,
+                    )}
+                  </div>
+                  <div className="aggregator-box final-box">
+                    <h3 className="subsection-title">Combined answer</h3>
+                    {renderMarkdownContent(
+                      aggregatedSections.combined || finalAnswer,
+                    )}
+                  </div>
+                </div>
+              )}
+            </section>
+          ) : null}
+        </section>
+      </div>
     </main>
   );
 }
